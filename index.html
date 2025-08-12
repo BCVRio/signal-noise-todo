@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Signal/Noise To‑Do List</title>
+    <style>
+        /* Basic page styling */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+
+        /* Header with page title and date */
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            margin: 0;
+            font-weight: normal;
+        }
+
+        #date-display {
+            margin-top: 5px;
+            color: #555;
+            font-size: 0.9em;
+        }
+
+        /* Container holds the two columns side by side */
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+        }
+
+        /* Individual column styling */
+        .column {
+            flex: 1 1 45%;
+            background-color: #ffffff;
+            padding: 15px;
+            margin: 5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border-radius: 5px;
+            min-width: 280px;
+        }
+
+        .column h2 {
+            text-align: center;
+            margin-top: 0;
+            margin-bottom: 10px;
+            font-weight: normal;
+        }
+
+        /* Task input box and button */
+        .task-input {
+            display: flex;
+            margin-bottom: 10px;
+        }
+
+        .task-input input {
+            flex: 1;
+            padding: 8px;
+            font-size: 1em;
+            border: 1px solid #ccc;
+            border-radius: 4px 0 0 4px;
+            outline: none;
+        }
+
+        .task-input button {
+            padding: 8px 12px;
+            font-size: 1em;
+            border: 1px solid #ccc;
+            border-left: none;
+            border-radius: 0 4px 4px 0;
+            background-color: #0077cc;
+            color: white;
+            cursor: pointer;
+        }
+
+        .task-input button:hover {
+            background-color: #005fa3;
+        }
+
+        /* Task list styling */
+        .task-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .task-list li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 4px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .task-list li:last-child {
+            border-bottom: none;
+        }
+
+        .task-list li.completed span {
+            text-decoration: line-through;
+            color: #888;
+        }
+
+        .task-buttons button {
+            margin-left: 4px;
+            padding: 4px 6px;
+            font-size: 0.8em;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+            background-color: #eaeaea;
+            cursor: pointer;
+        }
+
+        .task-buttons button:hover {
+            background-color: #d5d5d5;
+        }
+
+        /* Footer text */
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 0.8em;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Daily Signal/Noise To‑Do List</h1>
+        <div id="date-display"></div>
+    </header>
+
+    <div class="container">
+        <!-- Signal column -->
+        <div class="column" id="signal-column">
+            <h2>Signal</h2>
+            <div class="task-input">
+                <input type="text" id="signal-input" placeholder="Add signal task…" />
+                <button onclick="addTask('signal')">Add</button>
+            </div>
+            <ul class="task-list" id="signal-list"></ul>
+        </div>
+        <!-- Noise column -->
+        <div class="column" id="noise-column">
+            <h2>Noise</h2>
+            <div class="task-input">
+                <input type="text" id="noise-input" placeholder="Add noise task…" />
+                <button onclick="addTask('noise')">Add</button>
+            </div>
+            <ul class="task-list" id="noise-list"></ul>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>Your tasks are stored in your browser and reset each day.</p>
+    </div>
+
+    <script>
+        // Retrieve a key based on today's date (YYYY-MM-DD)
+        function getCurrentDateKey() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = ('0' + (now.getMonth() + 1)).slice(-2);
+            const day = ('0' + now.getDate()).slice(-2);
+            return `${year}-${month}-${day}`;
+        }
+
+        // Display today's date in a friendly format
+        function displayDate() {
+            const now = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            const dateDisplay = document.getElementById('date-display');
+            dateDisplay.textContent = now.toLocaleDateString(undefined, options);
+        }
+
+        // Load tasks from localStorage and populate the lists
+        function loadTasks() {
+            const dateKey = getCurrentDateKey();
+            const stored = localStorage.getItem('tasks_' + dateKey);
+            const tasks = stored ? JSON.parse(stored) : { signal: [], noise: [] };
+            tasks.signal.forEach(task => appendTask('signal', task));
+            tasks.noise.forEach(task => appendTask('noise', task));
+        }
+
+        // Save current tasks back into localStorage
+        function saveTasks() {
+            const dateKey = getCurrentDateKey();
+            const tasks = {
+                signal: Array.from(document.getElementById('signal-list').children).map(li => {
+                    return { text: li.dataset.text, completed: li.classList.contains('completed') };
+                }),
+                noise: Array.from(document.getElementById('noise-list').children).map(li => {
+                    return { text: li.dataset.text, completed: li.classList.contains('completed') };
+                })
+            };
+            localStorage.setItem('tasks_' + dateKey, JSON.stringify(tasks));
+        }
+
+        // Add a new task to the specified column
+        function addTask(column) {
+            const input = document.getElementById(column + '-input');
+            const text = input.value.trim();
+            if (text !== '') {
+                const task = { text: text, completed: false };
+                appendTask(column, task);
+                input.value = '';
+                saveTasks();
+            }
+        }
+
+        // Create and append a task element into the list
+        function appendTask(column, task) {
+            const list = document.getElementById(column + '-list');
+            const li = document.createElement('li');
+            li.dataset.text = task.text;
+            if (task.completed) li.classList.add('completed');
+            const span = document.createElement('span');
+            span.textContent = task.text;
+            li.appendChild(span);
+            // Buttons container
+            const buttonsDiv = document.createElement('div');
+            buttonsDiv.className = 'task-buttons';
+            // Complete/Undo button
+            const completeBtn = document.createElement('button');
+            completeBtn.textContent = task.completed ? 'Undo' : 'Done';
+            completeBtn.addEventListener('click', () => {
+                li.classList.toggle('completed');
+                completeBtn.textContent = li.classList.contains('completed') ? 'Undo' : 'Done';
+                saveTasks();
+            });
+            // Delete button
+            const deleteBtn = document.createElement('button');
+            deleteBtn.textContent = 'Delete';
+            deleteBtn.addEventListener('click', () => {
+                li.remove();
+                saveTasks();
+            });
+            buttonsDiv.appendChild(completeBtn);
+            buttonsDiv.appendChild(deleteBtn);
+            li.appendChild(buttonsDiv);
+            list.appendChild(li);
+        }
+
+        // Initialise when the document is ready
+        document.addEventListener('DOMContentLoaded', () => {
+            displayDate();
+            loadTasks();
+        });
+    </script>
+</body>
+</html>
